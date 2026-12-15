@@ -889,6 +889,7 @@ func telemetryFromReply(r codec.Reply, tsMs int64) *wire.Telemetry {
 		Rssi:          uint32(r.RSSI),
 		Lqi:           uint32(r.LQI),
 		GridVLeg:      r.GridVLeg,
+		TemperatureC:  r.TemperatureC,
 	}
 	if len(r.Panels) > 0 {
 		t.Panels = make([]*wire.Panel, len(r.Panels))

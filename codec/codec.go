@@ -135,6 +135,10 @@ type Reply struct {
 	ActivePowerW  float64
 	ReactivePower float64
 
+	// TemperatureC is the inverter's temperature in °C, nil when the
+	// family has none or the reply carries no reading (DS3: ds3TemperatureC).
+	TemperatureC *float64
+
 	// GridVLeg carries the per-grid-leg AC voltage measured by a
 	// three-phase inverter (index 0=L1, 1=L2, 2=L3). Zero-length for
 	// single-phase replies, which feed a single leg the hardware cannot

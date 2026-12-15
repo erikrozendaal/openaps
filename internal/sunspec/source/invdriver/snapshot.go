@@ -32,6 +32,10 @@ type Snapshot struct {
 	LQI         byte // L1 envelope byte 5 — secondary signal metric
 	FetchedAt   time.Time
 
+	// TemperatureC is the inverter's temperature in °C, nil when the
+	// telemetry carries none.
+	TemperatureC *float64
+
 	// Faults carries the family-specific named-bit decode the codec
 	// produces. Nil when the inverter has not yet streamed a telemetry
 	// frame this session, or when the codec can't family-classify the
@@ -75,6 +79,10 @@ func fromTelemetry(t *wire.Telemetry) Snapshot {
 		RSSI:        byte(t.GetRssi()),
 		LQI:         byte(t.GetLqi()),
 		FetchedAt:   time.Now(),
+	}
+	if t.TemperatureC != nil {
+		temp := t.GetTemperatureC()
+		out.TemperatureC = &temp
 	}
 	if len(panels) > 0 {
 		out.Panels = make([]Panel, 0, len(panels))
