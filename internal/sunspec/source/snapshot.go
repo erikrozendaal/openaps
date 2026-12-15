@@ -165,6 +165,12 @@ type Inverter struct {
 	// should equal PanelCount(). It is the source PanelPowers() uses.
 	PanelWatts []int
 
+	// PanelDCVolts and PanelDCAmps carry each panel's measured DC voltage
+	// and current from inv-driver, in the same order as PanelWatts. Empty
+	// when the source has no per-panel measurements.
+	PanelDCVolts []float64
+	PanelDCAmps  []float64
+
 	// EventBits holds the 86-bit event bitstring from database.db.Event,
 	// packed LSB-first into uint32 slots: [Evt1, Evt2, EvtVnd1, EvtVnd2].
 	// The semantics of each bit are not publicly documented by APsystems —
@@ -226,6 +232,16 @@ func (inv Inverter) PanelPowers() []int {
 		out[i] = inv.PanelWatts[i]
 	}
 	return out
+}
+
+// PanelDC returns panel i's measured DC voltage and current. ok is false
+// when the inverter is offline or the source has no measurement for the
+// panel.
+func (inv Inverter) PanelDC(i int) (volts, amps float64, ok bool) {
+	if !inv.Online || i < 0 || i >= len(inv.PanelDCVolts) || i >= len(inv.PanelDCAmps) {
+		return 0, 0, false
+	}
+	return inv.PanelDCVolts[i], inv.PanelDCAmps[i], true
 }
 
 // NameplateW is the rated AC output watts for this inverter.

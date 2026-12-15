@@ -177,9 +177,9 @@ func emitPerInverterMPPT(bank *Bank, inv source.Inverter) {
 
 	bank.put16(MultiMPPTModelID, bodyLen)
 
-	// Fixed block (8 regs body)
+	// Fixed block (8 regs body): DCA_SF, DCV_SF, DCW_SF, DCWH_SF
 	bank.put16(scaleFactor(-1))
-	bank.put16(scaleFactor(0))
+	bank.put16(scaleFactor(-1))
 	bank.put16(scaleFactor(0))
 	bank.put16(scaleFactor(0))
 	bank.putAcc32(uint64(notImplU32)) // Evt — global module events
@@ -197,19 +197,9 @@ func emitPerInverterMPPT(bank *Bank, inv source.Inverter) {
 		bank.put16(uint16(i + 1))
 		bank.putString(panelLabel(inv, i), 8)
 
-		dca := notImplU16
-		if inv.Online && inv.ACVoltageV > 0 && p >= 0 {
-			amps10 := float64(p) / float64(inv.ACVoltageV) * 10
-			if amps10 < 65535 {
-				dca = uint16(amps10 + 0.5)
-			}
-		}
+		// DCA, DCV — the panel's measured current and voltage
+		dcv, dca := panelDCRegs(inv, i)
 		bank.put16(dca)
-
-		dcv := uint16(notImplU16)
-		if inv.Online && inv.ACVoltageV > 0 && inv.ACVoltageV < 65535 {
-			dcv = uint16(inv.ACVoltageV)
-		}
 		bank.put16(dcv)
 
 		dcw := uint16(notImplU16)

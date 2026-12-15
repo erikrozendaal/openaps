@@ -15,6 +15,7 @@ package sunspec
 
 import (
 	"encoding/binary"
+	"math"
 
 	"github.com/bolkedebruin/openaps/codec"
 	"github.com/bolkedebruin/openaps/internal/sunspec/source"
@@ -520,6 +521,25 @@ func detectPhase(s source.Snapshot) PhaseMode {
 //	Tmp   ← per-inverter cabinet temperature, shared
 //	DCSt  ← MPPT(4) when panel power > 0, Off(1) otherwise
 //	IDStr ← "<last8(UID)>/<A|B|C|D>"
+//
+// panelDCRegs returns a Model 160 module's DCV and DCA registers (both
+// scale factor -1) for panel i: the measured values, or "not implemented"
+// when the inverter has none for the panel.
+func panelDCRegs(inv source.Inverter, i int) (dcv, dca uint16) {
+	dcv, dca = notImplU16, notImplU16
+	volts, amps, ok := inv.PanelDC(i)
+	if !ok {
+		return dcv, dca
+	}
+	if v := math.Round(volts * 10); v >= 0 && v < 65535 {
+		dcv = uint16(v)
+	}
+	if a := math.Round(amps * 10); a >= 0 && a < 65535 {
+		dca = uint16(a)
+	}
+	return dcv, dca
+}
+
 func emitMultiMPPT(bank *Bank, s source.Snapshot) {
 	type panelEntry struct {
 		inv     source.Inverter
@@ -552,7 +572,7 @@ func emitMultiMPPT(bank *Bank, s source.Snapshot) {
 
 	// Fixed block (8 regs body)
 	bank.put16(scaleFactor(-1))       // DCA_SF
-	bank.put16(scaleFactor(0))        // DCV_SF
+	bank.put16(scaleFactor(-1))       // DCV_SF
 	bank.put16(scaleFactor(0))        // DCW_SF
 	bank.put16(scaleFactor(0))        // DCWH_SF
 	bank.putAcc32(uint64(notImplU32)) // Evt — global module events bitfield32, not-impl
@@ -570,21 +590,9 @@ func emitMultiMPPT(bank *Bank, s source.Snapshot) {
 		bank.put16(uint16(i + 1))
 		bank.putString(panelLabel(e.inv, e.channel), 8)
 
-		// DCA derived
-		dca := notImplU16
-		if e.inv.Online && e.inv.ACVoltageV > 0 && e.powerW >= 0 {
-			amps10 := float64(e.powerW) / float64(e.inv.ACVoltageV) * 10
-			if amps10 < 65535 {
-				dca = uint16(amps10 + 0.5)
-			}
-		}
+		// DCA, DCV — the panel's measured current and voltage
+		dcv, dca := panelDCRegs(e.inv, e.channel)
 		bank.put16(dca)
-
-		// DCV — share inverter's AC voltage stand-in
-		dcv := uint16(notImplU16)
-		if e.inv.Online && e.inv.ACVoltageV > 0 && e.inv.ACVoltageV < 65535 {
-			dcv = uint16(e.inv.ACVoltageV)
-		}
 		bank.put16(dcv)
 
 		// DCW = panel power

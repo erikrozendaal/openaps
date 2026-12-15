@@ -232,10 +232,16 @@ func (b *Builder) invertersFromInvDriver() []Inverter {
 		}
 		if len(snap.Panels) > 0 {
 			pw := make([]int, len(snap.Panels))
+			pv := make([]float64, len(snap.Panels))
+			pa := make([]float64, len(snap.Panels))
 			for i, p := range snap.Panels {
 				pw[i] = intRound(p.W)
+				pv[i] = p.DCV
+				pa[i] = p.DCI
 			}
 			inv.PanelWatts = pw
+			inv.PanelDCVolts = pv
+			inv.PanelDCAmps = pa
 		}
 		if snap.TemperatureC != nil {
 			inv.TemperatureC = intRound(*snap.TemperatureC)

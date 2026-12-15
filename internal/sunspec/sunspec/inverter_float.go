@@ -221,14 +221,18 @@ func emitInverterFloatPerInverter(bank *Bank, inv source.Inverter) {
 func emitDCDataFloat(bank *Bank, s source.Snapshot) {
 	bank.put16(DCDataFloatModelID, DCDataFloatBodyLen)
 
-	type ch struct{ dcv, dca, dcw float32 }
+	// hasDC: the panel's measured voltage and current are known
+	type ch struct {
+		dcv, dca, dcw float32
+		hasDC         bool
+	}
 	channels := make([]ch, 0, DCDataFloatChannels)
 	for _, inv := range s.Inverters {
 		if !inv.Online {
 			continue
 		}
 		powers := inv.PanelPowers()
-		for _, p := range powers {
+		for i, p := range powers {
 			if len(channels) >= DCDataFloatChannels {
 				break
 			}
@@ -236,12 +240,8 @@ func emitDCDataFloat(bank *Bank, s source.Snapshot) {
 				// PanelPowers marks a channel without a reading as -1.
 				continue
 			}
-			var dcv, dca float32
-			if inv.ACVoltageV > 0 {
-				dcv = float32(inv.ACVoltageV)
-				dca = float32(p) / dcv
-			}
-			channels = append(channels, ch{dcv: dcv, dca: dca, dcw: float32(p)})
+			v, a, ok := inv.PanelDC(i)
+			channels = append(channels, ch{dcv: float32(v), dca: float32(a), dcw: float32(p), hasDC: ok})
 		}
 		if len(channels) >= DCDataFloatChannels {
 			break
@@ -250,7 +250,7 @@ func emitDCDataFloat(bank *Bank, s source.Snapshot) {
 
 	// DCV1..DCV8
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(channels) {
+		if i < len(channels) && channels[i].hasDC {
 			bank.putFloat32(channels[i].dcv)
 		} else {
 			bank.putFloat32NotImpl()
@@ -258,7 +258,7 @@ func emitDCDataFloat(bank *Bank, s source.Snapshot) {
 	}
 	// DCA1..DCA8
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(channels) {
+		if i < len(channels) && channels[i].hasDC {
 			bank.putFloat32(channels[i].dca)
 		} else {
 			bank.putFloat32NotImpl()
@@ -281,21 +281,19 @@ func emitDCDataFloatPerInverter(bank *Bank, inv source.Inverter) {
 	bank.put16(DCDataFloatModelID, DCDataFloatBodyLen)
 
 	powers := inv.PanelPowers()
-	dcv := float32(inv.ACVoltageV)
-	hasDCV := dcv > 0
 
-	// DCV1..8
+	// DCV1..8 — the panel's measured voltage
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(powers) && powers[i] >= 0 && hasDCV {
-			bank.putFloat32(dcv)
+		if v, _, ok := inv.PanelDC(i); ok && i < len(powers) && powers[i] >= 0 {
+			bank.putFloat32(float32(v))
 		} else {
 			bank.putFloat32NotImpl()
 		}
 	}
-	// DCA1..8 — derived
+	// DCA1..8 — the panel's measured current
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(powers) && powers[i] >= 0 && hasDCV {
-			bank.putFloat32(float32(powers[i]) / dcv)
+		if _, a, ok := inv.PanelDC(i); ok && i < len(powers) && powers[i] >= 0 {
+			bank.putFloat32(float32(a))
 		} else {
 			bank.putFloat32NotImpl()
 		}
