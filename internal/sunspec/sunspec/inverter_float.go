@@ -232,6 +232,10 @@ func emitDCDataFloat(bank *Bank, s source.Snapshot) {
 			if len(channels) >= DCDataFloatChannels {
 				break
 			}
+			if p < 0 {
+				// PanelPowers marks a channel without a reading as -1.
+				continue
+			}
 			var dcv, dca float32
 			if inv.ACVoltageV > 0 {
 				dcv = float32(inv.ACVoltageV)
@@ -282,7 +286,7 @@ func emitDCDataFloatPerInverter(bank *Bank, inv source.Inverter) {
 
 	// DCV1..8
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(powers) && hasDCV {
+		if i < len(powers) && powers[i] >= 0 && hasDCV {
 			bank.putFloat32(dcv)
 		} else {
 			bank.putFloat32NotImpl()
@@ -290,7 +294,7 @@ func emitDCDataFloatPerInverter(bank *Bank, inv source.Inverter) {
 	}
 	// DCA1..8 — derived
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(powers) && hasDCV {
+		if i < len(powers) && powers[i] >= 0 && hasDCV {
 			bank.putFloat32(float32(powers[i]) / dcv)
 		} else {
 			bank.putFloat32NotImpl()
@@ -298,7 +302,7 @@ func emitDCDataFloatPerInverter(bank *Bank, inv source.Inverter) {
 	}
 	// DCW1..8 — actual
 	for i := 0; i < DCDataFloatChannels; i++ {
-		if i < len(powers) {
+		if i < len(powers) && powers[i] >= 0 {
 			bank.putFloat32(float32(powers[i]))
 		} else {
 			bank.putFloat32NotImpl()
