@@ -143,3 +143,44 @@ func ds3Set(idx int, v byte) [5]byte {
 	b[idx] = v
 	return b
 }
+
+// TestDecodeReply_DS3_TemperatureFromLiveCapture checks the inverter
+// temperature in the live DS3 fixture: body[0x26..0x27] = 0x08B6 = 2230,
+// which the stock firmware's NTC conversion turns into 29.8 °C.
+func TestDecodeReply_DS3_TemperatureFromLiveCapture(t *testing.T) {
+	r, err := DecodeReply(hx(t, ds3Fixture))
+	if err != nil {
+		t.Fatalf("DecodeReply: %v", err)
+	}
+	if r.TemperatureC == nil {
+		t.Fatal("TemperatureC: got nil, want ~29.8")
+	}
+	if !approxEq(*r.TemperatureC, 29.8, 0.05) {
+		t.Errorf("TemperatureC: got %v want ~29.8", *r.TemperatureC)
+	}
+}
+
+// TestDS3TemperatureC checks the conversion against raw values from an
+// ECU-C with 13 DS3 inverters, and the two raw values that the stock
+// firmware treats as "no reading".
+func TestDS3TemperatureC(t *testing.T) {
+	for _, tc := range []struct {
+		raw  uint16
+		want float64
+		ok   bool
+	}{
+		{raw: 1975, want: 23.15, ok: true},
+		{raw: 1845, want: 19.84, ok: true},
+		{raw: 0x0000, ok: false},
+		{raw: 0x0FFF, ok: false},
+	} {
+		got, ok := ds3TemperatureC(tc.raw)
+		if ok != tc.ok {
+			t.Errorf("raw %#04x: ok %v, want %v", tc.raw, ok, tc.ok)
+			continue
+		}
+		if ok && !approxEq(got, tc.want, 0.01) {
+			t.Errorf("raw %#04x: got %v want %v", tc.raw, got, tc.want)
+		}
+	}
+}
