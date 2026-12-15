@@ -148,6 +148,30 @@ func TestBuilder_InvDriverSource_RSSIFromTelemetry(t *testing.T) {
 	}
 }
 
+// TestBuilder_InvDriverSource_PanelDC verifies that each panel's measured
+// voltage and current from inv-driver reach the Inverter, in panel order.
+func TestBuilder_InvDriverSource_PanelDC(t *testing.T) {
+	c := startSeededClient(t, &wire.Telemetry{
+		PeerUid: "ABCDEF012345", Model: "DS3",
+		Panels: []*wire.Panel{
+			{Index: 0, DcV: 30.46, DcI: 8.11, W: 247},
+			{Index: 1, DcV: 28.0, DcI: 7.89, W: 221},
+		},
+	})
+	b := &Builder{InvDriverClient: c, InvDriverOnlineMaxAge: 5 * time.Second}
+	snap, err := b.Build(context.Background())
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	inv := snap.Inverters[0]
+	if len(inv.PanelDCVolts) != 2 || inv.PanelDCVolts[0] != 30.46 || inv.PanelDCVolts[1] != 28.0 {
+		t.Errorf("PanelDCVolts=%v want [30.46 28]", inv.PanelDCVolts)
+	}
+	if len(inv.PanelDCAmps) != 2 || inv.PanelDCAmps[0] != 8.11 || inv.PanelDCAmps[1] != 7.89 {
+		t.Errorf("PanelDCAmps=%v want [8.11 7.89]", inv.PanelDCAmps)
+	}
+}
+
 func TestBuilder_InvDriverSource_FleetSummaryFillsSystemMaxPowerW(t *testing.T) {
 	c := startSeededClientWithFleet(t, &wire.FleetSummary{
 		NameplateTotalW: 3950,

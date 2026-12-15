@@ -27,8 +27,8 @@ func TestEncode_Model160_Layout(t *testing.T) {
 	if got := int16(bank.At(mpptBodyBase + 0)); got != -1 {
 		t.Errorf("DCA_SF=%d want -1", got)
 	}
-	if got := int16(bank.At(mpptBodyBase + 1)); got != 0 {
-		t.Errorf("DCV_SF=%d want 0", got)
+	if got := int16(bank.At(mpptBodyBase + 1)); got != -1 {
+		t.Errorf("DCV_SF=%d want -1", got)
 	}
 	if got := bank.At(mpptBodyBase + 6); got != wantN {
 		t.Errorf("N=%d want %d", got, wantN)
