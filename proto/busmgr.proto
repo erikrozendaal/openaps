@@ -143,6 +143,9 @@ message Telemetry {
   // inverters, which feed one leg the hardware cannot name. The SunSpec
   // adapter uses these for the model 103 per-phase voltages.
   repeated double grid_v_leg = 21;
+  // temperature_c is the inverter's temperature in °C. Unset when the
+  // family reports none or the reply carries no reading.
+  optional double temperature_c = 22;
 }
 
 // InverterFaults dispatches on family. Each variant mirrors the

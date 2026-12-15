@@ -189,10 +189,6 @@ func liveSystemPowerW(invs []Inverter) int32 {
 
 // invertersFromInvDriver materialises the per-inverter slice from the
 // cached invdriver telemetry. Sorted by UID for stable bank ordering.
-//
-// TODO(temp): inv-driver does not carry per-inverter temperature
-// yet — codec offset has not been pinned. See
-// .wolf/codec_temperature_extraction.md for the probe recipe.
 func (b *Builder) invertersFromInvDriver() []Inverter {
 	maxAge := b.InvDriverOnlineMaxAge
 	if maxAge <= 0 {
@@ -252,6 +248,9 @@ func (b *Builder) invertersFromInvDriver() []Inverter {
 			inv.PanelWatts = pw
 			inv.PanelDCVolts = pv
 			inv.PanelDCAmps = pa
+		}
+		if snap.TemperatureC != nil {
+			inv.TemperatureC = intRound(*snap.TemperatureC)
 		}
 		inv.Faults = snap.Faults
 		// SignalStrength applies the clamp: a raw L1 byte < 0x10 is taken

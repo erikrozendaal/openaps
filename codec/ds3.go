@@ -287,8 +287,7 @@ const (
 //	[0x20..0x21]  reactive power (s16, VAR) — stored at inv+0x1e8
 //	[0x22..0x23]  not read by the firmware
 //	[0x24..0x25]  DC bus V raw        × 0.32267 — stored at inv+0x3b8
-//	[0x26..0x27]  temperature: 12-bit ADC of a 10 kΩ NTC (0x0000 and
-//	              0x0FFF are sentinels); not decoded here yet
+//	[0x26..0x27]  temperature: 12-bit ADC of a 10 kΩ NTC — see ds3TemperatureC
 //	[0x28..0x2b]  panel A lifetime accumulator (4-byte BE)
 //	[0x2c..0x2f]  panel B lifetime
 func decodeDS3(body []byte, r *Reply) {
@@ -324,6 +323,10 @@ func decodeDS3(body []byte, r *Reply) {
 		charsToUint(body, 0x2c, 4),
 	}
 	r.LifetimeScale = ds3Lifetime
+
+	if t, ok := ds3TemperatureC(be16(body, 0x26)); ok {
+		r.TemperatureC = &t
+	}
 
 	ds := decodeDS3Status(body)
 	r.ExtendedStatus = ds
@@ -444,4 +447,25 @@ func (f DS3Faults) InverterStatus() InverterStatus {
 		WarningA:   f.ACOverVoltStage1 || f.ACOverVoltStage2,
 		WarningB:   f.ACUnderVoltStage1 || f.ACUnderVoltStage2,
 	}
+}
+
+// ds3TemperatureC converts the DS3's temperature reading, body[0x26..0x27],
+// to °C the way the stock firmware does (resolvedata_DS3): a 12-bit ADC
+// count of a 10 kΩ NTC thermistor, R = 10000 × (4095 / raw − 1), then
+// Steinhart-Hart, 1/T = A + B·ln R + C·(ln R)³. The firmware stores 0 °C for
+// raw 0 and −99 °C for raw 0x0FFF; both mean there is no reading, so they
+// return ok = false.
+func ds3TemperatureC(raw uint16) (float64, bool) {
+	const (
+		adcMax = 4095.0
+		rRef   = 10000.0
+		shA    = 8.20856e-4
+		shB    = 2.63738e-4
+		shC    = 1.33e-7
+	)
+	if raw == 0 || float64(raw) >= adcMax {
+		return 0, false
+	}
+	lnR := math.Log(rRef * (adcMax/float64(raw) - 1))
+	return fround(1/(shA+shB*lnR+shC*lnR*lnR*lnR) - 273.15), true
 }

@@ -382,6 +382,19 @@ func TestFromTelemetry_HostileScaleClamped(t *testing.T) {
 	}
 }
 
+// TestFromTelemetry_Temperature verifies that the inverter temperature
+// is carried into the Snapshot, and stays nil without one.
+func TestFromTelemetry_Temperature(t *testing.T) {
+	temp := 23.15
+	snap := fromTelemetry(&wire.Telemetry{PeerUid: "X", TemperatureC: &temp})
+	if snap.TemperatureC == nil || *snap.TemperatureC != 23.15 {
+		t.Errorf("TemperatureC: got %v want 23.15", snap.TemperatureC)
+	}
+	if none := fromTelemetry(&wire.Telemetry{PeerUid: "X"}); none.TemperatureC != nil {
+		t.Errorf("TemperatureC without a reading: got %v want nil", *none.TemperatureC)
+	}
+}
+
 func TestClient_InverterRemovedDropsSnapshot(t *testing.T) {
 	fs, sock := newFakeServer(t)
 	defer fs.stop()

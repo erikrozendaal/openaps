@@ -148,6 +148,43 @@ func TestBuilder_InvDriverSource_RSSIFromTelemetry(t *testing.T) {
 	}
 }
 
+// TestBuilder_InvDriverSource_Temperature verifies that inv-driver's
+// inverter temperature fills Inverter.TemperatureC (Model 101 TmpCab) and
+// the system's MaxTemperatureC, and that without one both stay 0.
+func TestBuilder_InvDriverSource_Temperature(t *testing.T) {
+	temp := 23.15
+	cases := []struct {
+		name string
+		temp *float64
+		want int
+	}{
+		{"reading", &temp, 23},
+		{"no reading", nil, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := startSeededClient(t, &wire.Telemetry{
+				PeerUid: "ABCDEF012345", Model: "DS3",
+				TemperatureC: tc.temp,
+			})
+			b := &Builder{InvDriverClient: c, InvDriverOnlineMaxAge: 5 * time.Second}
+			snap, err := b.Build(context.Background())
+			if err != nil {
+				t.Fatalf("build: %v", err)
+			}
+			if len(snap.Inverters) != 1 {
+				t.Fatalf("inverters=%d", len(snap.Inverters))
+			}
+			if got := snap.Inverters[0].TemperatureC; got != tc.want {
+				t.Errorf("TemperatureC=%d want %d", got, tc.want)
+			}
+			if snap.MaxTemperatureC != tc.want {
+				t.Errorf("MaxTemperatureC=%d want %d", snap.MaxTemperatureC, tc.want)
+			}
+		})
+	}
+}
+
 func TestBuilder_InvDriverSource_FleetSummaryFillsSystemMaxPowerW(t *testing.T) {
 	c := startSeededClientWithFleet(t, &wire.FleetSummary{
 		NameplateTotalW: 3950,
