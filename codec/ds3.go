@@ -141,17 +141,15 @@ func encodeProtectionDS3(paramName string, value float64, opcode byte) ([][]byte
 // the page-tag byte (reply[4]); the reply cmd is always 0xDD and the page
 // is selected by reply[4]. Validated on live captures vs 60code (page A
 // 16/16; page B freq-watt) — see security/protection-param-read.md. Volts
-// ×0.268 rounded (truncation under-reads by 1 LSB); freq ×0.01; AG
+// raw×0.268 to 0.01 V: the threshold the inverter actually holds (main.exe's
+// 60code rounds to whole volts, or truncates for AB, so a written 253 V
+// shows as 253 or 252 while raw 944 is 252.99 V); freq ×0.01; AG
 // reconnect = raw×0.02 (50 Hz line-cycle count); AS identity.
-func dsVolt(raw int) float64  { return float64(int(float64(raw)*ds3GridVScale + 0.5)) }
+func dsVolt(raw int) float64  { return math.Round(float64(raw)*ds3GridVScale*100) / 100 }
 func dsFreq(raw int) float64  { return float64(raw) * ds3FreqScale }
 func dsAG(raw int) float64    { return float64(raw) / ds3ProtRecoveryScale } // read = inverse of write ×50
 func dsIdent(raw int) float64 { return float64(raw) }
 func dsSec(raw int) float64   { return float64(raw) * ds3FreqScale } // clearance time, raw×0.01 s
-
-// dsVoltAvg is the 10-min average over-voltage (AB): (int)(raw×0.268),
-// truncated (the firmware drops the +0.5 the other volt reads use).
-func dsVoltAvg(raw int) float64 { return float64(int(float64(raw) * ds3GridVScale)) }
 
 // dsDroop is the over-frequency-watt droop slope (DD): ((raw×6000)/2208898)×100,
 // the same factor the firmware applies on page A for AG. ~16.7 = EN 50549-1 max.
@@ -197,7 +195,7 @@ var (
 		{code: "CV", off: 0x05, width: 1, scale: dsMode},
 		{code: "DC", off: 0x06, width: 2, scale: dsFreq}, {code: "CC", off: 0x08, width: 2, scale: dsFreq}, {code: "CB", off: 0x0a, width: 2, scale: dsFreq},
 		{code: "DD", off: 0x0c, width: 2, scale: dsDroop},
-		{code: "AB", off: 0x31, width: 2, scale: dsVoltAvg},
+		{code: "AB", off: 0x31, width: 2, scale: dsVolt},
 		{code: "DI", off: 0x3f, width: 2, scale: dsFreq}, {code: "DH", off: 0x41, width: 2, scale: dsFreq},
 	}
 )
