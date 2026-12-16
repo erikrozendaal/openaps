@@ -18,6 +18,7 @@ import (
 	"github.com/bolkedebruin/openaps/internal/events"
 	"github.com/bolkedebruin/openaps/internal/store"
 	"github.com/bolkedebruin/openaps/wire"
+	"google.golang.org/protobuf/proto"
 )
 
 // Ingestor owns the store handle and turns wire events into rows.
@@ -38,6 +39,13 @@ type Ingestor struct {
 	S     *store.Store
 	Pub   *events.Publisher
 	Probe chan<- struct{}
+
+	// ModelOverride, when set, gives the model an operator assigned to an
+	// inverter whose wire model code is shared with a sibling (a DS3-L
+	// reports the DS3's code). The store keeps the reported code, which the
+	// radio protocol keys off; subscribers and the fleet nameplate get the
+	// override.
+	ModelOverride func(uid string) (uint8, bool)
 
 	// Router, when non-nil, dispatches Envelope_Send / Envelope_Broadcast
 	// frames received from peer connections (typically the inv-driver
@@ -230,6 +238,9 @@ func (in *Ingestor) HandleWithPeer(ctx context.Context, peerUID int, backend str
 		}
 		if err := in.handleInverterInfo(ctx, b.Info); err != nil {
 			return err
+		}
+		if info := in.PublishedInfo(b.Info); info != b.Info {
+			env = &wire.Envelope{Body: &wire.Envelope_Info{Info: info}}
 		}
 		in.publish(env)
 		return nil
@@ -734,9 +745,35 @@ func (in *Ingestor) storeAndPublishInfo(ctx context.Context, wireInfo *wire.Inve
 	if err := in.handleInverterInfo(ctx, wireInfo); err != nil {
 		return err
 	}
-	in.publish(&wire.Envelope{Body: &wire.Envelope_Info{Info: wireInfo}})
+	in.publish(&wire.Envelope{Body: &wire.Envelope_Info{Info: in.PublishedInfo(wireInfo)}})
 	in.publishFleetSummary(ctx)
 	return nil
+}
+
+// EffectiveModel is the model code subscribers see for uid: the operator's
+// override (ModelOverride) when there is one, else the reported code.
+func (in *Ingestor) EffectiveModel(uid string, reported uint8) uint8 {
+	if in.ModelOverride != nil {
+		if code, ok := in.ModelOverride(uid); ok {
+			return code
+		}
+	}
+	return reported
+}
+
+// PublishedInfo returns info as subscribers get it: with the model override
+// applied to a copy, or info itself when nothing changes.
+func (in *Ingestor) PublishedInfo(info *wire.InverterInfo) *wire.InverterInfo {
+	if info == nil || info.ModelCode == nil {
+		return info
+	}
+	code := uint32(in.EffectiveModel(info.GetPeerUid(), uint8(info.GetModelCode())))
+	if code == info.GetModelCode() {
+		return info
+	}
+	out := proto.Clone(info).(*wire.InverterInfo)
+	out.ModelCode = &code
+	return out
 }
 
 // InverterRemoved forgets uid after its inventory rows were deleted and
@@ -798,7 +835,7 @@ func (in *Ingestor) BuildFleetSummary(ctx context.Context) *wire.FleetSummary {
 	if in.S == nil {
 		return nil
 	}
-	totalW, count, err := in.S.FleetSummary(ctx)
+	totalW, count, err := in.S.FleetSummary(ctx, in.EffectiveModel)
 	if err != nil {
 		return nil
 	}

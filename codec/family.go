@@ -134,6 +134,24 @@ func ModelLabelForCode(modelCode uint8) string {
 	return fmt.Sprintf("unknown(0x%02X)", modelCode)
 }
 
+// ModelCodeForLabel parses a model label ("DS3-L", "DS3L", "qs1a", …) to
+// its model code: case and dashes are ignored, and a label shared by
+// several codes (YC600) gives the current one. Used for operator model
+// overrides, where a DS3-L reports the DS3's code on the wire.
+func ModelCodeForLabel(label string) (uint8, bool) {
+	want := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(label), "-", ""))
+	if want == "" {
+		return 0, false
+	}
+	for _, code := range []uint8{ModelYC600, ModelYC600B, ModelYC1000, ModelQS1, ModelQS1A,
+		ModelDS3, ModelDS3H, ModelDS3L, ModelQS2, ModelQT2} {
+		if ModelLabelForCode(code) == want {
+			return code, true
+		}
+	}
+	return 0, false
+}
+
 // BroadcastModelCodes returns the sorted list of model codes that have
 // a working broadcast protection encoder (EncodeSetProtectionBroadcast
 // can build a frame for them). The list is anchored off protection.go's
