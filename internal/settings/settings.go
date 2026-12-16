@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bolkedebruin/openaps/codec"
 	"github.com/bolkedebruin/openaps/internal/atomicfile"
 )
 
@@ -41,6 +42,13 @@ type Settings struct {
 	// Channel is the ZigBee radio channel (11-26). Zero means unset, in
 	// which case the built-in default channel is used.
 	Channel uint32 `json:"channel,omitempty"`
+	// InverterModels maps an inverter UID to the model it really is
+	// ("DS3-L"), for inverters whose wire model code is shared with a
+	// sibling: a DS3-L reports the DS3's code. The override sets the model
+	// other services see (label, nameplate rating); inv-driver keeps the
+	// reported code for the radio protocol. Edited in this file only: the
+	// settings API does not carry it and keeps it on SET.
+	InverterModels map[string]string `json:"inverter_models,omitempty"`
 }
 
 // Store is the concurrency-safe owner of the settings file.
@@ -65,6 +73,18 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("settings: parse %s: %w", path, err)
 	}
 	return st, nil
+}
+
+// ModelOverride returns the model code operator settings assign to uid
+// (InverterModels), and false when there is none or its label is unknown.
+func (st *Store) ModelOverride(uid string) (uint8, bool) {
+	st.mu.RLock()
+	label, ok := st.s.InverterModels[uid]
+	st.mu.RUnlock()
+	if !ok {
+		return 0, false
+	}
+	return codec.ModelCodeForLabel(label)
 }
 
 // Get returns a copy of the current settings.

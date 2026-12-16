@@ -72,6 +72,8 @@ func NewHandler(store *Store) *Handler {
 func (h *Handler) Handle(ctx context.Context, req *wire.SettingsRequest) *wire.SettingsResponse {
 	if set := req.GetSet(); set != nil {
 		s := fromWire(set)
+		// Not on the wire: keep the file's per-inverter model overrides.
+		s.InverterModels = h.Store.Get().InverterModels
 		if err := validate(s); err != nil {
 			return &wire.SettingsResponse{Ok: false, Error: err.Error()}
 		}

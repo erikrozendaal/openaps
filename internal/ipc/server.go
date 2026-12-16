@@ -461,12 +461,16 @@ func (s *Server) handleSetInverterPhaseReq(ctx context.Context, peerUID int, bac
 	// identity columns untouched in its merge.
 	if s.Publisher != nil {
 		modelCode := code
-		s.Publisher.Publish(&wire.Envelope{Body: &wire.Envelope_Info{Info: &wire.InverterInfo{
+		info := &wire.InverterInfo{
 			TsMs:      time.Now().UnixMilli(),
 			PeerUid:   uid,
 			ModelCode: &modelCode,
 			Phase:     &legVal,
-		}}})
+		}
+		if s.Ingestor != nil {
+			info = s.Ingestor.PublishedInfo(info)
+		}
+		s.Publisher.Publish(&wire.Envelope{Body: &wire.Envelope_Info{Info: info}})
 	}
 	return writeSetInverterPhaseResp(tag, c, &wire.SetInverterPhaseResponse{Ok: true})
 }
@@ -844,6 +848,9 @@ ORDER  BY uid`)
 		if rptOff.Valid {
 			v := rptOff.Int64 != 0
 			info.TurnedOffRpt = &v
+		}
+		if s.Ingestor != nil {
+			info = s.Ingestor.PublishedInfo(info)
 		}
 		env := &wire.Envelope{Body: &wire.Envelope_Info{Info: info}}
 		_ = conn.SetWriteDeadline(time.Now().Add(writeDeadline))
