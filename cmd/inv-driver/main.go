@@ -332,6 +332,9 @@ func runServe(args []string) error {
 	if err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
+	// Operator model overrides (settings inverter_models): set before Serve,
+	// so no subscriber ever sees the reported model of an overridden inverter.
+	ingestor.ModelOverride = settingsStore.ModelOverride
 
 	// Boot-time MAC apply: macapp may have overwritten eth0 with the
 	// firmware-provisioned MAC. If the operator persisted an override,
