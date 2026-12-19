@@ -174,7 +174,7 @@ func TestDS3TemperatureC(t *testing.T) {
 		{raw: 0x0000, ok: false},
 		{raw: 0x0FFF, ok: false},
 	} {
-		got, ok := ds3TemperatureC(tc.raw)
+		got, ok := ntcTemperatureC(tc.raw)
 		if ok != tc.ok {
 			t.Errorf("raw %#04x: ok %v, want %v", tc.raw, ok, tc.ok)
 			continue
