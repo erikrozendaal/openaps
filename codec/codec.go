@@ -136,7 +136,8 @@ type Reply struct {
 	ReactivePower float64
 
 	// TemperatureC is the inverter's temperature in °C, nil when the
-	// family has none or the reply carries no reading (DS3: ntcTemperatureC).
+	// family has none or the reply carries no reading (DS3, QS2, QT2:
+	// ntcTemperatureC).
 	TemperatureC *float64
 
 	// GridVLeg carries the per-grid-leg AC voltage measured by a
